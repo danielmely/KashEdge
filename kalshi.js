@@ -111,9 +111,35 @@ async function fetchSettledMarkets(days = 30, maxPages = 10) {
   return out;
 }
 
+// Settled markets for specific series (e.g. weather cities). Keeps diagnostics so empty results are explainable.
+async function fetchSettledBySeries(seriesList, days = 30) {
+  const minClose = Math.floor(Date.now() / 1000) - days * 86400;
+  const out = [];
+  const stats = { series: seriesList.length, fetched: 0, noPrev: 0, noResult: 0, errors: 0, firstError: '', sample: null };
+  for (const s of seriesList) {
+    let cursor = '';
+    for (let i = 0; i < 6; i++) {
+      let data;
+      try { data = await api('/markets', { series_ticker: s, status: 'settled', min_close_ts: minClose, limit: 1000, cursor }); }
+      catch (e) { stats.errors++; stats.firstError = stats.firstError || e.message; break; }
+      for (const m of data.markets || []) {
+        stats.fetched++;
+        if (!stats.sample) stats.sample = { ticker: m.ticker, prev: m.previous_price ?? m.previous_price_dollars ?? null, result: m.result ?? null };
+        const n = normMarket({ ...m, series_ticker: m.series_ticker || s }, { event_ticker: m.event_ticker, title: m.title, series_ticker: s, category: 'weather' });
+        if (n.result !== 'yes' && n.result !== 'no') { stats.noResult++; continue; }
+        if (!n.prev || n.prev < 1 || n.prev > 99) { stats.noPrev++; continue; }
+        out.push(n);
+      }
+      cursor = data.cursor;
+      if (!cursor) break;
+    }
+  }
+  return { markets: out, stats };
+}
+
 async function fetchMarket(ticker) {
   const data = await api('/markets/' + encodeURIComponent(ticker));
   return normMarket(data.market, null);
 }
 
-module.exports = { fetchOpenMarkets, fetchSettledMarkets, fetchMarket, isAllowed, bucketFor };
+module.exports = { fetchOpenMarkets, fetchSettledMarkets, fetchSettledBySeries, fetchMarket, isAllowed, bucketFor };

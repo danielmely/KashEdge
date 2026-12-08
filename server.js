@@ -103,14 +103,21 @@ app.get('/api/markets', (req, res) => {
 app.post('/api/backtest', async (req, res) => {
   try {
     const { strategy, amount = 10, days = 30, category = 'All' } = req.body;
-    let markets = await getSettled(Math.min(Number(days) || 30, 365));
-    let note = '';
+    const d = Math.min(Number(days) || 30, 365);
+    let markets, note = '';
     if (STRATEGIES[strategy]?.needsForecast) {
-      markets = markets.filter(m => m.category === 'Weather').map(m => ({ ...m }));
+      const r = await kalshi.fetchSettledBySeries(Object.keys(weather.CITIES), d);
+      markets = r.markets;
       const info = await weather.attachHistorical(markets);
       const withF = markets.filter(m => m.forecastHigh !== undefined).length;
-      note = `Weather replay: ${withF} of ${markets.length} settled temperature markets had a past forecast` +
-        (info.failed ? ` (${info.failed} cities failed to load)` : '') + '.';
+      const st = r.stats;
+      note = `Weather replay: ${withF} of ${markets.length} usable settled temperature markets had a past forecast ` +
+        `(Kalshi returned ${st.fetched}; ${st.noResult} unsettled, ${st.noPrev} without an earlier price` +
+        (st.errors ? `; ${st.errors} city requests failed: ${st.firstError}` : '') +
+        (info.failed ? `; ${info.failed} forecast lookups failed` : '') + ').' +
+        (st.sample ? ` Sample: ${st.sample.ticker} prev=${st.sample.prev} result=${st.sample.result}.` : '');
+    } else {
+      markets = await getSettled(d);
     }
     res.json({ sample: markets.length, note, ...backtest(markets, strategy, Number(amount) || 10, category) });
   } catch (e) { res.status(500).json({ error: e.message }); }
