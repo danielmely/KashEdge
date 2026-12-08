@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KashEdge</title>
+<style>
+:root{--bg:#0e1411;--card:#17201b;--line:#243029;--txt:#e8f0ea;--mut:#8aa093;--grn:#3ddc84;--red:#ff6b6b;--amb:#f5b942}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:16px -apple-system,system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
+#burger{background:none;border:0;color:var(--txt);font-size:26px;padding:4px 8px}
+h1{font-size:19px;margin:0;color:var(--grn);letter-spacing:.5px}
+h1 span{color:var(--mut);font-weight:500}
+main{padding:14px 14px calc(40px + env(safe-area-inset-bottom))}
+#scrim{position:fixed;inset:0;background:#0008;display:none;z-index:9}
+#menu{position:fixed;top:0;bottom:0;left:0;width:78%;max-width:300px;background:var(--card);z-index:10;transform:translateX(-100%);transition:transform .2s;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#menu.open{transform:none}#menu.open+#scrim,body.m #scrim{display:block}
+#menu .top{padding:16px;font-weight:700;color:var(--grn);border-bottom:1px solid var(--line)}
+#menu nav{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+#menu a{display:block;padding:15px 18px;color:var(--txt);text-decoration:none;border-bottom:1px solid var(--line)}
+#menu a.on{color:var(--grn);background:#1d2a23}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+select,input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0e1411;color:var(--txt);font-size:16px}
+button.pri{width:100%;margin-top:14px;padding:14px;border:0;border-radius:12px;background:var(--grn);color:#06210f;font-weight:700;font-size:16px}
+button.sm{padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:#0e1411;color:var(--txt);font-size:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mut{color:var(--mut);font-size:13px}.g{color:var(--grn)}.r{color:var(--red)}
+.pill{display:inline-block;padding:3px 9px;border-radius:99px;background:#243029;font-size:12px;margin-right:6px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:6px}
+.chips button{white-space:nowrap}.chips .on{background:var(--grn);color:#06210f;border-color:var(--grn)}
+.big{font-size:30px;font-weight:800}
+svg{width:100%;height:90px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+<header><button id="burger" aria-label="Menu">☰</button><h1>KashEdge <span id="sub"></span></h1></header>
+<aside id="menu">
+  <div class="top">KashEdge</div>
+  <nav id="nav">
+    <a data-p="tester">🧪 Bot Tester</a>
+    <a data-p="markets">📊 Markets</a>
+    <a data-p="bots">🤖 Paper Bots</a>
+    <a data-p="howto">❓ How it works</a>
+  </nav>
+</aside>
+<div id="scrim"></div>
+<main id="main"></main>
+<script>
+const $=s=>document.querySelector(s), main=$('#main');
+const CATS=['All','Weather','Finance','Economics','Other'];
+let strategies=[], page='tester', mcat='All';
+const money=n=>(n<0?'-':'')+'$'+Math.abs(n).toFixed(2);
+const j=(u,o)=>fetch(u,o).then(r=>r.json());
+const post=(u,b)=>j(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+const opts=a=>a.map(x=>`<option value="${x.key||x}">${x.name||x}</option>`).join('');
+
+function menu(open){$('#menu').classList.toggle('open',open);document.body.classList.toggle('m',open)}
+$('#burger').onclick=()=>menu(true);$('#scrim').onclick=()=>menu(false);
+document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>{go(a.dataset.p);menu(false)});
+
+function curve(c){
+  if(!c.length)return'';
+  const mn=Math.min(0,...c),mx=Math.max(0,...c),rg=(mx-mn)||1;
+  const pts=c.map((v,i)=>`${(i/(Math.max(c.length-1,1)))*300},${90-((v-mn)/rg)*80-5}`).join(' ');
+  const zero=90-((0-mn)/rg)*80-5, col=c[c.length-1]>=0?'#3ddc84':'#ff6b6b';
+  return `<svg viewBox="0 0 300 90" preserveAspectRatio="none"><line x1="0" x2="300" y1="${zero}" y2="${zero}" stroke="#243029"/><polyline fill="none" stroke="${col}" stroke-width="2" points="${pts}"/></svg>`;
+}
+
+async function go(p){
+  page=p;document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));
+  $('#sub').textContent={tester:'· Tester',markets:'· Markets',bots:'· Paper Bots',howto:''}[p];
+  main.innerHTML='';({tester,markets,bots,howto})[p]();
+}
+
+function tester(){
+  main.innerHTML=`<div class="card"><b>Replay a strategy on past markets</b>
+  <div class="mut">Weather, finance, economics &amp; more. Crypto, commodities and sports are excluded.</div>
+  <label>Strategy</label><select id="s">${opts(strategies)}</select>
+  <label>Category</label><select id="c">${opts(CATS)}</select>
+  <label>Bet amount ($)</label><input id="a" type="number" inputmode="decimal" value="10">
+  <label>Days back (1–365)</label><input id="d" type="number" inputmode="numeric" value="30">
+  <button class="pri" id="go">Run test</button></div><div id="out"></div>`;
+  $('#go').onclick=async()=>{
+    $('#out').innerHTML='<div class="card mut">Loading settled markets…</div>';
+    const r=await post('/api/backtest',{strategy:$('#s').value,category:$('#c').value,amount:$('#a').value,days:$('#d').value});
+    if(r.error){$('#out').innerHTML=`<div class="card r">${r.error}</div>`;return}
+    $('#out').innerHTML=`<div class="card"><div class="mut">P&amp;L</div>
+    <div class="big ${r.pnl>=0?'g':'r'}">${money(r.pnl)}</div>
+    <div class="row mut"><span>${r.bets} bets · ${(r.winRate*100).toFixed(1)}% win</span><span>ROI ${(r.roi*100).toFixed(1)}%</span></div>
+    ${curve(r.curve)}<div class="mut" style="margin-top:8px">Sample: ${r.sample} settled markets. Entry uses the price about 24h before close; fees estimated.</div>
+    <button class="pri" id="mk">Make this a paper bot</button></div>`;
+    $('#mk').onclick=async()=>{await post('/api/bots',{strategy:$('#s').value,category:$('#c').value,amount:$('#a').value});go('bots')};
+  };
+}
+
+async function markets(){
+  main.innerHTML='<div class="mut">Loading…</div>';
+  const r=await j('/api/markets?category='+mcat);
+  const chips=CATS.map(c=>`<button class="sm ${c===mcat?'on':''}" data-c="${c}">${c}${c!=='All'&&r.counts[c]?' '+r.counts[c]:''}</button>`).join('');
+  main.innerHTML=`<div class="chips">${chips}</div>`+(r.error?`<div class="card r">${r.error}</div>`:'')+
+  (r.markets.length?r.markets.map(m=>`<div class="card"><div class="mut">${m.category}</div><b>${m.title}</b>
+   <div>${m.label}</div><div class="row"><span class="pill">YES ${m.yes_bid??'–'}/${m.yes_ask??'–'}¢</span>
+   <span class="mut">${new Date(m.close_time).toLocaleString([], {month:'short',day:'numeric',hour:'numeric'})}</span></div></div>`).join(''):'<div class="mut">No markets yet. Data loads about a minute after the server starts.</div>');
+  main.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{mcat=b.dataset.c;markets()});
+}
+
+async function bots(){
+  main.innerHTML=`<div class="card"><b>New paper bot</b>
+  <label>Strategy</label><select id="s">${opts(strategies)}</select>
+  <label>Category</label><select id="c">${opts(CATS)}</select>
+  <div class="row"><div style="flex:1"><label>Per bet ($)</label><input id="a" type="number" inputmode="decimal" value="5"></div>
+  <div style="flex:1"><label>Daily limit ($)</label><input id="l" type="number" inputmode="decimal" value="20"></div></div>
+  <label>Run for days (0 = until turned off)</label><input id="d" type="number" inputmode="numeric" value="0">
+  <button class="pri" id="add">Start paper bot</button></div><div id="list"></div>`;
+  $('#add').onclick=async()=>{await post('/api/bots',{strategy:$('#s').value,category:$('#c').value,amount:$('#a').value,dailyLimit:$('#l').value,days:$('#d').value});bots()};
+  const list=await j('/api/bots');
+  $('#list').innerHTML=list.map(b=>{const s=strategies.find(x=>x.key===b.strategy);return `<div class="card">
+   <div class="row"><b>${s?s.name:b.strategy}</b><span class="pill">${b.on?'ON':'OFF'}</span></div>
+   <div class="mut">${b.category} · $${b.amount}/bet · $${b.dailyLimit}/day · paper</div>
+   <div class="row" style="margin-top:8px"><span class="${b.pnl>=0?'g':'r'}">${money(b.pnl)}</span>
+   <span class="mut">${b.settled} settled (${b.wins} won) · ${b.open} open</span></div>
+   <div class="row" style="margin-top:10px"><button class="sm" data-t="${b.id}">${b.on?'Turn off':'Turn on'}</button>
+   <button class="sm r" data-x="${b.id}">Delete</button></div></div>`}).join('')||'<div class="mut">No bots yet.</div>';
+  main.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{await post('/api/bots/'+b.dataset.t+'/toggle');bots()});
+  main.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(confirm('Delete this bot and its history?')){await fetch('/api/bots/'+b.dataset.x,{method:'DELETE'});bots()}});
+}
+
+function howto(){
+  main.innerHTML=`<div class="card"><b>How KashEdge works</b>
+  <p class="mut">Pick a strategy, replay it on recently settled Kalshi markets, then turn it into a paper bot that trades live prices with pretend money and keeps running on the server after you close the app.</p>
+  <p class="mut">Covers Weather, Finance, Economics and Other. Crypto, commodities and sports are intentionally left out (use KashCow for those).</p>
+  <p class="mut">Paper only. No real orders are placed. Backtests are estimates, not promises.</p></div>`;
+}
+
+(async()=>{strategies=await j('/api/strategies');go('tester')})();
+</script>
+</body>
+</html>
