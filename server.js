@@ -103,8 +103,16 @@ app.get('/api/markets', (req, res) => {
 app.post('/api/backtest', async (req, res) => {
   try {
     const { strategy, amount = 10, days = 30, category = 'All' } = req.body;
-    const markets = await getSettled(Math.min(Number(days) || 30, 365));
-    res.json({ sample: markets.length, ...backtest(markets, strategy, Number(amount) || 10, category) });
+    let markets = await getSettled(Math.min(Number(days) || 30, 365));
+    let note = '';
+    if (STRATEGIES[strategy]?.needsForecast) {
+      markets = markets.filter(m => m.category === 'Weather').map(m => ({ ...m }));
+      const info = await weather.attachHistorical(markets);
+      const withF = markets.filter(m => m.forecastHigh !== undefined).length;
+      note = `Weather replay: ${withF} of ${markets.length} settled temperature markets had a past forecast` +
+        (info.failed ? ` (${info.failed} cities failed to load)` : '') + '.';
+    }
+    res.json({ sample: markets.length, note, ...backtest(markets, strategy, Number(amount) || 10, category) });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

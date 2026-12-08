@@ -48,4 +48,39 @@ async function attachForecasts(markets) {
   }
 }
 
-module.exports = { attachForecasts, dateFromEvent, CITIES };
+// Past forecasts (model output as issued) from Open-Meteo, for backtests. Keyed series -> date -> °F.
+const histCache = {};
+async function histForecast(series, start, end) {
+  const ll = CITIES[series];
+  if (!ll) return {};
+  const key = `${series}|${start}|${end}`;
+  if (histCache[key]) return histCache[key];
+  const u = `https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=${ll[0]}&longitude=${ll[1]}` +
+    `&start_date=${start}&end_date=${end}&daily=temperature_2m_max&temperature_unit=fahrenheit&timezone=auto`;
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('Open-Meteo ' + r.status);
+  const d = (await r.json()).daily || {};
+  const out = {};
+  (d.time || []).forEach((t, i) => { if (d.temperature_2m_max[i] !== null) out[t] = d.temperature_2m_max[i]; });
+  return (histCache[key] = out);
+}
+
+async function attachHistorical(markets) {
+  const by = {};
+  for (const m of markets) {
+    const d = dateFromEvent(m.event_ticker);
+    if (!d || !CITIES[m.series]) continue;
+    (by[m.series] = by[m.series] || []).push([m, d]);
+  }
+  let failed = 0;
+  for (const [s, list] of Object.entries(by)) {
+    const dates = list.map(x => x[1]).sort();
+    try {
+      const f = await histForecast(s, dates[0], dates[dates.length - 1]);
+      for (const [m, d] of list) if (f[d] !== undefined) m.forecastHigh = f[d];
+    } catch { failed++; }
+  }
+  return { cities: Object.keys(by).length, failed };
+}
+
+module.exports = { attachForecasts, attachHistorical, dateFromEvent, CITIES };

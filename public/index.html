@@ -89,7 +89,7 @@ function tester(){
     $('#out').innerHTML=`<div class="card"><div class="mut">P&amp;L</div>
     <div class="big ${r.pnl>=0?'g':'r'}">${money(r.pnl)}</div>
     <div class="row mut"><span>${r.bets} bets · ${(r.winRate*100).toFixed(1)}% win</span><span>ROI ${(r.roi*100).toFixed(1)}%</span></div>
-    ${curve(r.curve)}<div class="mut" style="margin-top:8px">Sample: ${r.sample} settled markets. Entry uses the price about 24h before close; fees estimated.</div>
+    ${curve(r.curve)}<div class="mut" style="margin-top:8px">Sample: ${r.sample} settled markets. Entry uses the price about 24h before close; fees estimated.${r.note?'<br>'+r.note:''}</div>
     <button class="pri" id="mk">Make this a paper bot</button></div>`;
     $('#mk').onclick=async()=>{await post('/api/bots',{strategy:$('#s').value,category:$('#c').value,amount:$('#a').value});go('bots')};
   };

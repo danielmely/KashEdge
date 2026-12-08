@@ -20,6 +20,15 @@ function bucketFor(category) {
   return 'Other';
 }
 
+// Settled-market responses carry no category, so infer the bucket from the ticker prefix.
+function bucketFromTicker(t) {
+  const x = String(t || '').toUpperCase();
+  if (/^KX(HIGH|LOW|RAIN|SNOW|TEMP|WEATHER|HURR|TORN)/.test(x)) return 'Weather';
+  if (/^KX(INX|NASDAQ|NDX|DOW|RUT|FED|USD|EUR|GBP|JPY|CAD|TNOTE|TREAS|10Y|2Y|MORT|VIX|AAPL|TSLA|NVDA|MSFT|AMZN|GOOG|META)/.test(x)) return 'Finance';
+  if (/^KX(CPI|GDP|JOBS|PAYROLL|UNRATE|JOBLESS|PCE|PPI|ECON|RECESS|GASPRICE|RETAIL)/.test(x)) return 'Economics';
+  return 'Other';
+}
+
 function isAllowed(event) {
   const cat = (event.category || '').toLowerCase();
   if (EXCLUDED_CATEGORIES.some(x => cat.includes(x))) return false;
@@ -48,10 +57,10 @@ function normMarket(m, event) {
   return {
     ticker: m.ticker,
     event_ticker: m.event_ticker || event?.event_ticker,
-    series: event?.series_ticker || m.series_ticker || '',
+    series: event?.series_ticker || m.series_ticker || String(m.event_ticker || '').split('-')[0],
     title: event?.title || m.title,
     label: m.yes_sub_title || m.subtitle || m.title,
-    category: bucketFor(event?.category),
+    category: event?.category ? bucketFor(event.category) : bucketFromTicker(m.ticker),
     yes_bid: cents(m, 'yes_bid'),
     yes_ask: cents(m, 'yes_ask'),
     last: cents(m, 'last_price'),
@@ -91,6 +100,7 @@ async function fetchSettledMarkets(days = 30, maxPages = 10) {
     const data = await api('/markets', { status: 'settled', min_close_ts: minClose, limit: 1000, cursor });
     for (const m of data.markets || []) {
       const ev = { event_ticker: m.event_ticker, title: m.title, series_ticker: m.series_ticker, category: '' };
+      ev.series_ticker = ev.series_ticker || String(m.event_ticker || '').split('-')[0];
       if (!isAllowed(ev)) continue;
       const n = normMarket(m, ev);
       if (n.prev !== null && (n.result === 'yes' || n.result === 'no')) out.push(n);

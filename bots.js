@@ -77,7 +77,6 @@ function settle(side, price, amount, result) {
 function backtest(markets, strategyKey, amount, category) {
   const s = STRATEGIES[strategyKey];
   if (!s) throw new Error('Unknown strategy');
-  if (s.needsForecast) throw new Error('This strategy needs live forecasts, so it can only be paper-traded, not replayed on past markets.');
   let bets = 0, wins = 0, pnl = 0, staked = 0;
   const curve = [];
   const sorted = markets.slice().sort((a, b) => new Date(a.close_time) - new Date(b.close_time));
