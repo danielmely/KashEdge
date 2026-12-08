@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const kalshi = require('./kalshi');
 const { STRATEGIES, backtest, settle } = require('./bots');
+const weather = require('./weather');
 
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -18,7 +19,9 @@ const save = () => fs.writeFile(STATE_FILE, JSON.stringify(state), () => {});
 let cache = { markets: [], at: 0, error: null };
 async function refreshMarkets() {
   try {
-    cache = { markets: await kalshi.fetchOpenMarkets(), at: Date.now(), error: null };
+    const markets = await kalshi.fetchOpenMarkets();
+    await weather.attachForecasts(markets).catch(() => {});
+    cache = { markets, at: Date.now(), error: null };
   } catch (e) { cache.error = e.message; }
 }
 let settledCache = { markets: [], at: 0 };

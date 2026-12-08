@@ -48,6 +48,7 @@ function normMarket(m, event) {
   return {
     ticker: m.ticker,
     event_ticker: m.event_ticker || event?.event_ticker,
+    series: event?.series_ticker || m.series_ticker || '',
     title: event?.title || m.title,
     label: m.yes_sub_title || m.subtitle || m.title,
     category: bucketFor(event?.category),
